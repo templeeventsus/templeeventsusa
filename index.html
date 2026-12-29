@@ -171,6 +171,7 @@ const zone = 'America/Los_Angeles';
 const today = new Intl.DateTimeFormat('en-CA', {timeZone: zone}).format(new Date());
 let limit = PAGE, range = '', special = false;
 let here = null, near = false;  // the visitor's position never leaves this page
+let miles = {};  // temple name: miles from here
 
 // ---- small helpers ----
 
@@ -214,11 +215,13 @@ for (const e of events) e.text = plain([e.title, e.details, e.temple, e.city, e.
 
 // ---- filters ----
 
+// With "Near me" on, only temples within the chosen distance count.
+const inRange = e => !near || miles[e.temple] <= Number($('miles').value);
 // Fill one list from the events that fit the given filters, and keep the choice if it is still there.
 function options(name, fits = {}) {
   const list = form.elements[name], chosen = list.value, counts = {};
   for (const e of events)
-    if (Object.entries(fits).every(([k, v]) => !v || e[k] === v)) counts[e[name]] = (counts[e[name]] || 0) + 1;
+    if (inRange(e) && Object.entries(fits).every(([k, v]) => !v || e[k] === v)) counts[e[name]] = (counts[e[name]] || 0) + 1;
   while (list.options.length > 1) list.remove(1);
   for (const v of Object.keys(counts).sort()) {
     const o = el('option', v + ' (' + counts[v] + ')');
@@ -228,10 +231,23 @@ function options(name, fits = {}) {
   list.value = counts[chosen] ? chosen : '';
 }
 // The state narrows the cities, and both narrow the temples.
+const reaches = state => events.some(e => e.state === state && inRange(e));
 function places() {
-  const state = form.elements.state.value;
+  const list = form.elements.state;
+  if (list.value && !reaches(list.value)) list.value = '';  // the distance got shorter
+  const state = list.value;
   options('city', {state});
   options('temple', {state, city: form.elements.city.value});
+  nearNames();
+}
+// With "Near me" on, the first line of each list says what is nearby instead of "All".
+const ALL = {state: 'All states', city: 'All cities', temple: 'All temples'};
+function nearNames() {
+  const found = events.filter(e => near && inRange(e)).sort((a, b) => miles[a.temple] - miles[b.temple]);
+  const states = [...new Set(found.map(e => e.state))];  // the closest state first
+  const nearby = {state: states.join(' + ')};
+  for (const name of ['city', 'temple']) nearby[name] = 'Nearby (' + (form.elements[name].options.length - 1) + ')';
+  for (const name in ALL) form.elements[name].options[0].textContent = !near ? ALL[name] : found.length ? nearby[name] : 'None nearby';
 }
 // Picking a temple also picks its city and state, and picking a city picks its
 // state, unless the name fits more than one.
@@ -239,6 +255,8 @@ function pick(name, from) {
   const values = new Set(events.filter(e => e[from] === form.elements[from].value).map(e => e[name]));
   if (values.size === 1) form.elements[name].value = [...values][0];
 }
+// Picking a state out of range turns "Near me" off.
+form.elements.state.addEventListener('input', e => { if (e.target.value && !reaches(e.target.value)) setNear(false); });
 form.elements.city.addEventListener('input', () => pick('state', 'city'));
 form.elements.temple.addEventListener('input', () => { pick('state', 'temple'); options('city'); pick('city', 'temple'); });
 options('state'); options('category'); places();
@@ -263,7 +281,6 @@ function milesBetween([a, b], [c, d]) {
   const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
   return 3959 * 2 * Math.asin(Math.sqrt(h));
 }
-let miles = {};  // temple name: miles from here
 const inMiles = m => m < 1 ? 'under 1 mile' : Math.round(m) === 1 ? '1 mile' : Math.round(m) + ' miles';
 function nearNote(text) {
   $('near-row').hidden = !text && !near;
@@ -271,15 +288,16 @@ function nearNote(text) {
   $('near-note').textContent = text;
 }
 function setNear(yes) { near = yes; nearNote(''); }
+function anyPlace() { for (const k in ALL) form.elements[k].value = ''; }
 function findMe() {
-  const failed = text => { setNear(false); nearNote(text); draw(); };
+  const failed = text => { setNear(false); nearNote(text); redraw(); };
   if (!navigator.geolocation) return failed('This browser can\'t share its location. Pick your city under the filters instead.');
   nearNote('Finding where you are…');
   navigator.geolocation.getCurrentPosition(p => {
     here = [p.coords.latitude, p.coords.longitude];
     miles = {};
     for (const [name, at] of Object.entries(positions)) if (at) miles[name] = milesBetween(here, at);
-    for (const k of ['state', 'city', 'temple']) form.elements[k].value = '';
+    anyPlace();
     setNear(true);
     redraw();
   }, e => failed(e.code === 1
@@ -289,10 +307,9 @@ function findMe() {
 $('near').addEventListener('click', () => {
   if (!near) return findMe();
   setNear(false);
+  anyPlace();
   redraw();
 });
-// Choosing a place by hand takes over from "Near me".
-for (const k of ['state', 'city', 'temple']) form.elements[k].addEventListener('input', () => setNear(false));
 
 // ---- one event ----
 
@@ -472,7 +489,7 @@ function draw() {
     words.every(w => e.text.includes(w)) &&
     (!f.state || e.state === f.state) && (!f.city || e.city === f.city) && (!f.temple || e.temple === f.temple) &&
     (!f.category || e.category === f.category) && (!special || e.special) &&
-    (!near || miles[e.temple] <= Number($('miles').value)) &&
+    inRange(e) &&
     (e.end_date || e.date) >= start && (!end || e.date <= end));
   // An event that began earlier and is still running goes under the first day shown.
   const shown = found.map(e => [e.date < start ? start : e.date, e]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : near ? miles[a[1].temple] - miles[b[1].temple] : 0);
