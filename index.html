@@ -71,13 +71,14 @@ h3{margin:0;font-size:16px;line-height:1.35;color:var(--ink)}
 details{margin-top:6px;font-size:14px}
 summary{cursor:pointer;color:var(--maroon)}
 details p{margin:4px 0;white-space:pre-line}
-.about summary{padding:4px 0;list-style:none;color:var(--text)}
-.about summary::-webkit-details-marker{display:none}
-.about summary i{margin-right:6px}
-.about summary b{font-size:13px;font-weight:600;white-space:nowrap;color:var(--maroon)}
-.about summary b::after{content:" ▾";font-size:16px;line-height:1}
-.about[open] summary b::after{content:" ▴"}
-.about .source{font-size:12px;color:var(--muted)}
+.title h3{display:inline;margin-right:8px}
+.title button{position:relative;padding:0;font-size:13px;font-weight:600;white-space:nowrap;color:var(--maroon);background:none;border:0}
+.title button::before{content:"";position:absolute;inset:-12px -10px}
+.title button::after{content:" ▾";font-size:16px;line-height:1}
+.title button[aria-expanded=true]::after{content:" ▴"}
+.about{margin:6px 0;padding:8px 12px;font-size:14px;background:var(--saffron-bg);border-radius:8px}
+.about p{margin:0 0 6px}
+.about .source{margin:0;font-size:12px;color:var(--muted)}
 .actions{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:auto;padding-top:8px}
 .actions a,.actions button{padding:6px 0;font-size:13px;font-weight:600;line-height:20px;color:var(--maroon);background:none;border:0;text-decoration:none}
 .actions a:hover,.actions button:hover{text-decoration:underline}
@@ -109,7 +110,6 @@ footer{margin-top:28px;font-size:13px;color:var(--muted)}
   .date{flex-basis:54px}
   .date b{font-size:25px}
   .actions{gap:0 18px;padding-top:4px}
-  .about summary{padding:8px 0}
   .actions a,.actions button{padding:12px 0}
 }
 </style>
@@ -181,7 +181,13 @@ function el(tag, text, cls) {
   if (cls) e.className = cls;
   return e;
 }
-const day = (iso, opts) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {timeZone: 'UTC', ...opts});
+// Date formatters are slow to make, so each kind is made once and each day is written once.
+const formats = {}, written = {};
+function day(iso, opts) {
+  const kind = JSON.stringify(opts);
+  formats[kind] ||= new Intl.DateTimeFormat('en-US', {timeZone: 'UTC', ...opts});
+  return written[iso + kind] ||= formats[kind].format(new Date(iso + 'T12:00:00Z'));
+}
 const shortDay = iso => day(iso, {month: 'short', day: 'numeric'});
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 function clock(t) {
@@ -374,6 +380,27 @@ function oldNote(temple) {
   return {button, text};
 }
 
+// "About this" beside the title. The explanation opens under it.
+function aboutNote(e) {
+  const button = el('button', 'About this'), text = el('div', null, 'about');
+  button.type = 'button';
+  button.setAttribute('aria-expanded', 'false');
+  text.hidden = true;
+  button.addEventListener('click', () => {
+    if (!text.firstChild) {
+      for (const key of e.about) {
+        const [name, line, more] = DATA.about[key], p = el('p');
+        p.append(el('b', name + ': '), line + ' ' + more);
+        text.append(p);
+      }
+      text.append(el('p', 'General explanation, not from the temple.', 'source'));
+    }
+    text.hidden = !text.hidden;
+    button.setAttribute('aria-expanded', String(!text.hidden));
+  });
+  return {button, text};
+}
+
 function card(e, shownDay) {
   const li = el('li', null, 'card');
   const date = el('div', null, 'date');
@@ -381,7 +408,15 @@ function card(e, shownDay) {
     el('span', day(shownDay, {weekday: 'short'}), 'weekday'));
 
   const body = el('div', null, 'body');
-  body.append(el('h3', e.title), el('div', when(e), 'when'));
+  const title = el('div', null, 'title');
+  title.append(el('h3', e.title));
+  body.append(title);
+  if (e.about) {
+    const {button, text} = aboutNote(e);
+    title.append(button);
+    body.append(text);
+  }
+  body.append(el('div', when(e), 'when'));
   const where = el('div', null, 'where');
   if (link(e)) {
     const a = el('a', e.temple);
@@ -396,12 +431,6 @@ function card(e, shownDay) {
   tags.append(el('span', e.category, 'tag'));
   if (!e.special) tags.append(el('span', 'Regular', 'tag regular'));
   body.append(where, ...(note ? [note.text] : []), tags);
-  for (const key of e.about || []) {
-    const [name, line, more] = DATA.about[key], d = el('details', null, 'about'), s = el('summary');
-    s.append(el('i', line), ' ', el('b', e.about.length > 1 ? 'About ' + name : 'About this'));
-    d.append(s, el('p', more), el('p', 'General explanation, not from the temple.', 'source'));
-    body.append(d);
-  }
   if (e.details) {
     const d = el('details');
     d.append(el('summary', 'Details'), el('p', e.details));
@@ -423,7 +452,9 @@ function card(e, shownDay) {
 
 // ---- the list ----
 
-function group(iso) {
+const groupNames = {};
+const group = iso => groupNames[iso] ||= groupOf(iso);
+function groupOf(iso) {
   if (iso === today) return 'Today';
   if (iso === tomorrow) return 'Tomorrow';
   if (iso >= saturday && iso <= sunday) return 'This weekend';
