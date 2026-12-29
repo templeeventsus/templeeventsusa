@@ -45,7 +45,10 @@ button{font:inherit;cursor:pointer}
 .note:empty{display:none}
 #toggle,#done{display:none}
 
-.old{margin:16px 0 0;padding:10px 14px;font-size:14px;color:#7a3a00;background:#fff3dc;border:1px solid #f3cf94;border-radius:9px}
+/* The "!" beside a temple that the last update could not read. Its tap area is larger than the circle. */
+.old{position:relative;width:18px;height:18px;margin-left:6px;padding:0;font-size:12px;font-weight:700;line-height:16px;vertical-align:1px;color:#7a3a00;background:#fff3dc;border:1px solid #d9973f;border-radius:50%}
+.old::after{content:"";position:absolute;inset:-13px -14px -13px -4px}
+.old-note{margin:4px 0;padding:6px 10px;font-size:13px;color:#7a3a00;background:#fff3dc;border-radius:8px}
 .count{margin:20px 0 0;font-size:14px;color:var(--muted)}
 h2{margin:24px 0 10px;font:700 23px/1.2 var(--display);color:var(--maroon)}
 h2 small{margin-left:8px;font:400 14px/1 system-ui,-apple-system,sans-serif;color:var(--muted)}
@@ -144,7 +147,6 @@ footer{margin-top:28px;font-size:13px;color:var(--muted)}
   </div>
 </form>
 
-<div id="old"></div>
 <p class="count" id="count" aria-live="polite"></p>
 <div id="groups"></div>
 <div class="empty" id="empty" hidden>No events match these filters.</div>
@@ -346,6 +348,24 @@ async function share(e, button) {
   setTimeout(() => { button.textContent = 'Share'; }, 2000);
 }
 
+// A "!" that shows how old a temple's events are. It opens with a tap, because phones have no hover.
+function oldNote(temple) {
+  if (temple.ok || !temple.updated) return null;
+  const said = 'Last updated on ' + new Date(temple.updated).toLocaleDateString('en-US', {timeZone: zone, dateStyle: 'medium'}) +
+    '. The temple\'s website could not be read in the latest update.';
+  const button = el('button', '!', 'old'), text = el('div', said, 'old-note');
+  button.type = 'button';
+  button.title = said;
+  button.setAttribute('aria-label', 'Events may be out of date');
+  button.setAttribute('aria-expanded', 'false');
+  text.hidden = true;
+  button.addEventListener('click', () => {
+    text.hidden = !text.hidden;
+    button.setAttribute('aria-expanded', String(!text.hidden));
+  });
+  return {button, text};
+}
+
 function card(e, shownDay) {
   const li = el('li', null, 'card');
   const date = el('div', null, 'date');
@@ -360,12 +380,14 @@ function card(e, shownDay) {
     a.href = link(e); a.target = '_blank'; a.rel = 'noopener';
     where.append(a);
   } else where.append(e.temple);
+  const note = oldNote(templeOf[e.temple]);
+  if (note) where.append(note.button);
   where.append(el('span', ' · ' + [e.city, e.state].filter(Boolean).join(', ')));
   if (near) where.append(el('span', ' · ' + inMiles(miles[e.temple]), 'miles'));
   const tags = el('div', null, 'tags');
   tags.append(el('span', e.category, 'tag'));
   if (!e.special) tags.append(el('span', 'Regular', 'tag regular'));
-  body.append(where, tags);
+  body.append(where, ...(note ? [note.text] : []), tags);
   if (e.details) {
     const d = el('details');
     d.append(el('summary', 'Details'), el('p', e.details));
@@ -462,11 +484,6 @@ $('done').addEventListener('click', () => { open(false); $('count').scrollIntoVi
 $('show-more').addEventListener('click', () => { limit += PAGE; draw(); });
 
 const stamp = iso => new Date(iso).toLocaleString('en-US', {timeZone: zone, dateStyle: 'medium', timeStyle: 'short'});
-for (const t of DATA.temples.filter(t => !t.ok)) {
-  $('old').append(el('p', t.updated
-    ? t.name + ' could not be read in the last update. Its events are from ' + stamp(t.updated) + '.'
-    : t.name + ' could not be read yet, so its events are missing.', 'old'));
-}
 $('footer').textContent = 'Updated ' + stamp(DATA.updated) + ' Pacific. Please check with the temple before you go.';
 draw();
 </script>
