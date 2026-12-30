@@ -8,11 +8,17 @@
 <style>
 :root{--maroon:#6b1a28;--maroon-dark:#4c101b;--saffron:#f0932b;--saffron-ink:#9a4a00;--saffron-bg:#fdeed6;
   --cream:#fdf8ee;--card:#fffdf9;--ink:#2d1815;--text:#4d3a35;--muted:#75605a;--line:#ecdfca;--field:#cdb99b;
+  --link:#6b1a28;--input:#fff;--tag:#7c3c00;--quiet-bg:#f3ece0;--note:#8a3b00;--old:#7a3a00;--old-bg:#fff3dc;--old-line:#d9973f;
   --display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+/* A phone or computer in dark mode gets the same page in dark, warm colors. festivals/*.html use the same ones. */
+:root{color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--cream:#2a1812;--card:#38221a;--ink:#f8e9d8;--text:#e6d3c4;--muted:#c4a593;--line:#5a382b;--field:#8a6050;--link:#ffc14d;
+  --input:#21130e;--saffron-ink:#ffb057;--saffron-bg:#523021;--tag:#ffcf94;--quiet-bg:#482f25;--note:#ffb98a;--old:#ffd59a;--old-bg:#43280f;--old-line:#c98a35}
+  ::placeholder{color:var(--muted);opacity:1}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);background:var(--cream)}
-a{color:var(--maroon)}
+a{color:var(--link)}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--saffron-ink);outline-offset:2px}
 
@@ -27,13 +33,13 @@ main{position:relative;z-index:2;max-width:1120px;margin:-44px auto 0;padding:0 
 .top{display:flex;gap:12px;align-items:end}
 .top label{flex:1}
 label{display:block;min-width:0;font-size:13px;font-weight:500;color:var(--muted)}
-input,select{display:block;width:100%;height:44px;margin-top:4px;padding:0 10px;font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--field);border-radius:9px}
+input,select{display:block;width:100%;height:44px;margin-top:4px;padding:0 10px;font:inherit;font-size:16px;color:var(--ink);background:var(--input);border:1px solid var(--field);border-radius:9px}
 /* Safari only centers the date in its box when the field is a flex box. */
 input[type=date]{display:flex;align-items:center;min-width:0;-webkit-appearance:none;appearance:none}
 input::-webkit-date-and-time-value{margin:0;text-align:left}
 button{font:inherit;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip,.plain-button{height:44px;padding:0 16px;font-size:14px;font-weight:500;color:var(--maroon);background:#fff;border:1px solid var(--field);border-radius:99px}
+.chip,.plain-button{height:44px;padding:0 16px;font-size:14px;font-weight:500;color:var(--link);background:var(--input);border:1px solid var(--field);border-radius:99px}
 .plain-button{border-radius:9px}
 .chip:hover,.plain-button:hover{background:var(--saffron-bg)}
 .chip[aria-pressed=true]{color:#fff;background:var(--maroon);border-color:var(--maroon)}
@@ -41,7 +47,7 @@ button{font:inherit;cursor:pointer}
 .near label{display:flex;align-items:center;gap:8px;font-size:14px}
 .near select{width:auto;margin:0}
 .more{display:grid;grid-template-columns:1fr 1.2fr 1.5fr 1.2fr 150px 150px auto;gap:12px;align-items:end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
-.note{grid-column:1/-1;font-size:13px;color:#8a3b00}
+.note{grid-column:1/-1;font-size:13px;color:var(--note)}
 .note:empty{display:none}
 #toggle,#done{display:none}
 
@@ -54,15 +60,15 @@ button{font:inherit;cursor:pointer}
 .festival i{flex:none;font-style:normal;font-weight:600}
 
 /* The "!" beside a temple that the last update could not read. Its tap area is larger than the circle. */
-.old{position:relative;width:18px;height:18px;margin-left:6px;padding:0;font-size:12px;font-weight:700;line-height:16px;vertical-align:1px;color:#7a3a00;background:#fff3dc;border:1px solid #d9973f;border-radius:50%}
+.old{position:relative;width:18px;height:18px;margin-left:6px;padding:0;font-size:12px;font-weight:700;line-height:16px;vertical-align:1px;color:var(--old);background:var(--old-bg);border:1px solid var(--old-line);border-radius:50%}
 .old::after{content:"";position:absolute;inset:-13px -14px -13px -4px}
-.old-note{margin:4px 0;padding:6px 10px;font-size:13px;color:#7a3a00;background:#fff3dc;border-radius:8px}
+.old-note{margin:4px 0;padding:6px 10px;font-size:13px;color:var(--old);background:var(--old-bg);border-radius:8px}
 .count{margin:20px 0 0;font-size:14px;color:var(--muted)}
-h2{margin:24px 0 10px;font:700 23px/1.2 var(--display);color:var(--maroon)}
+h2{margin:24px 0 10px;font:700 23px/1.2 var(--display);color:var(--link)}
 h2 small{margin-left:8px;font:400 14px/1 system-ui,-apple-system,sans-serif;color:var(--muted)}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0;padding:0;list-style:none}
 .card{display:flex;gap:14px;min-width:0;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
-.date{flex:0 0 62px;align-self:flex-start;overflow:hidden;text-align:center;background:#fff;border:1px solid var(--line);border-radius:10px}
+.date{flex:0 0 62px;align-self:flex-start;overflow:hidden;text-align:center;background:var(--input);border:1px solid var(--line);border-radius:10px}
 .date span{display:block;font-size:12px;line-height:20px;font-weight:600}
 .date .month{color:#fff;background:var(--maroon)}
 .date b{display:block;padding-top:4px;font:700 28px/1 var(--display);color:var(--ink)}
@@ -74,13 +80,13 @@ h3{margin:0;font-size:16px;line-height:1.35;color:var(--ink)}
 .where span{color:var(--muted)}
 .where .miles{font-weight:600;color:var(--text)}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.tag{padding:1px 9px;font-size:12px;color:#7c3c00;background:var(--saffron-bg);border-radius:99px}
-.tag.regular{color:var(--muted);background:#f3ece0}
+.tag{padding:1px 9px;font-size:12px;color:var(--tag);background:var(--saffron-bg);border-radius:99px}
+.tag.regular{color:var(--muted);background:var(--quiet-bg)}
 details{margin-top:6px;font-size:14px}
-summary{cursor:pointer;color:var(--maroon)}
+summary{cursor:pointer;color:var(--link)}
 details p{margin:4px 0;white-space:pre-line}
 .title h3{display:inline;margin-right:8px}
-.title button{position:relative;padding:0;font-size:13px;font-weight:600;white-space:nowrap;color:var(--maroon);background:none;border:0}
+.title button{position:relative;padding:0;font-size:13px;font-weight:600;white-space:nowrap;color:var(--link);background:none;border:0}
 .title button::before{content:"";position:absolute;inset:-12px -10px}
 .title button::after{content:" ▾";font-size:16px;line-height:1}
 .title button[aria-expanded=true]::after{content:" ▴"}
@@ -88,7 +94,7 @@ details p{margin:4px 0;white-space:pre-line}
 .about p{margin:0 0 6px}
 .about .source{margin:0;font-size:12px;color:var(--muted)}
 .actions{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:auto;padding-top:8px}
-.actions a,.actions button{padding:6px 0;font-size:13px;font-weight:600;line-height:20px;color:var(--maroon);background:none;border:0;text-decoration:none}
+.actions a,.actions button{padding:6px 0;font-size:13px;font-weight:600;line-height:20px;color:var(--link);background:none;border:0;text-decoration:none}
 .actions a:hover,.actions button:hover{text-decoration:underline}
 .empty{margin-top:12px;padding:48px 16px;text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--field);border-radius:14px}
 #show-more{display:block;margin:20px auto 0}
