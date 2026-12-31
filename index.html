@@ -153,7 +153,7 @@ footer{margin-top:28px;font-size:13px;color:var(--muted)}
 </header>
 
 <main>
-<form class="panel" id="filters">
+<form class="panel" id="filters" autocomplete="off">
   <div class="top">
     <label>Search<input type="search" name="q" placeholder="Pradosham, music, Fremont…"></label>
     <button type="button" class="plain-button" id="toggle" aria-expanded="false" aria-controls="more-filters">Filters</button>
@@ -203,8 +203,37 @@ const form = $('filters');
 const zone = 'America/Los_Angeles';
 const today = new Intl.DateTimeFormat('en-CA', {timeZone: zone}).format(new Date());
 let limit = PAGE, range = '', special = false;
-let here = null, near = false;  // the visitor's position never leaves this page
+let here = null, near = false;  // the visitor's position never leaves this device
 let miles = {};  // temple name: miles from here
+
+// ---- the visitor's area: shared by the front page and the festival pages ----
+// show.py puts this text into every page. "Near me", state, city and temple are kept in this browser
+// for a day, so that a choice made on one page holds on the others. Nothing is sent anywhere.
+const AREA = 'temple-events-area';
+function savedArea() {  // null when this browser keeps nothing
+  try {
+    const a = JSON.parse(localStorage.getItem(AREA)) || {};
+    return Date.now() - a.saved < 864e5 ? a : {};
+  } catch { return null; }
+}
+function saveArea(a) {  // {at, miles, state, city, temple}, each only when chosen
+  try {
+    if (a.at || a.state || a.city || a.temple) localStorage.setItem(AREA, JSON.stringify({...a, saved: Date.now()}));
+    else localStorage.removeItem(AREA);
+  } catch {}
+}
+// The position is rounded to about half a mile. "Near me" needs no more.
+function locateMe(found, failed) {
+  if (!navigator.geolocation) return failed('This browser can\'t share its location. Pick your city instead.');
+  navigator.geolocation.getCurrentPosition(p => found([p.coords.latitude, p.coords.longitude].map(x => Math.round(x * 100) / 100)),
+    e => failed(e.code === 1 ? 'Your location is blocked for this page. Allow it in your browser, or pick your city instead.'
+      : 'Your location could not be found. Try again, or pick your city instead.'), {timeout: 15000, maximumAge: 600000});
+}
+function milesBetween([a, b], [c, d]) {
+  const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return 3959 * 2 * Math.asin(Math.sqrt(h));
+}
+const inMiles = m => m < 1 ? 'under 1 mile' : Math.round(m) === 1 ? '1 mile' : Math.round(m) + ' miles';
 
 // ---- small helpers ----
 
@@ -339,11 +368,6 @@ function checkEnd() {
 // ---- near me ----
 
 const positions = Object.fromEntries(DATA.temples.map(t => [t.name, t.at]));
-function milesBetween([a, b], [c, d]) {
-  const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
-  return 3959 * 2 * Math.asin(Math.sqrt(h));
-}
-const inMiles = m => m < 1 ? 'under 1 mile' : Math.round(m) === 1 ? '1 mile' : Math.round(m) + ' miles';
 function nearNote(text) {
   $('near-row').hidden = !text && !near;
   $('near-row').firstElementChild.hidden = !near;
@@ -351,20 +375,37 @@ function nearNote(text) {
 }
 function setNear(yes) { near = yes; nearNote(''); }
 function anyPlace() { for (const k in ALL) form.elements[k].value = ''; }
+function setHere(at) {
+  here = at;
+  miles = {};
+  for (const [name, spot] of Object.entries(positions)) if (spot) miles[name] = milesBetween(here, spot);
+}
 function findMe() {
-  const failed = text => { setNear(false); nearNote(text); redraw(); };
-  if (!navigator.geolocation) return failed('This browser can\'t share its location. Pick your city under the filters instead.');
   nearNote('Finding where you are…');
-  navigator.geolocation.getCurrentPosition(p => {
-    here = [p.coords.latitude, p.coords.longitude];
-    miles = {};
-    for (const [name, at] of Object.entries(positions)) if (at) miles[name] = milesBetween(here, at);
+  locateMe(at => {
+    setHere(at);
     anyPlace();
     setNear(true);
     redraw();
-  }, e => failed(e.code === 1
-    ? 'Your location is blocked for this page. Allow it in your browser, or pick your city under the filters.'
-    : 'Your location could not be found. Try again, or pick your city under the filters.'), {timeout: 15000, maximumAge: 600000});
+  }, text => { setNear(false); nearNote(text); redraw(); });
+}
+// Take up the area chosen earlier, here or on a festival page.
+function restore() {
+  const a = savedArea();
+  if (!a) return;
+  setNear(false);
+  anyPlace();
+  places();
+  for (const k in ALL) {  // a name that is no longer listed counts as "All"
+    form.elements[k].value = a[k] || '';
+    if (form.elements[k].selectedIndex < 0) form.elements[k].value = '';
+  }
+  if (a.at) {
+    setHere(a.at);
+    $('miles').value = a.miles;
+    setNear(true);
+  }
+  places();
 }
 $('near').addEventListener('click', () => {
   if (!near) return findMe();
@@ -585,7 +626,13 @@ function draw() {
   const used = [f.state, f.city, f.temple, f.category, f.from > today, f.to].filter(Boolean).length;
   $('toggle').textContent = used ? 'Filters (' + used + ')' : 'Filters';
 }
-function redraw() { limit = PAGE; places(); draw(); }
+function redraw() {
+  limit = PAGE;
+  places();
+  const {state, city, temple} = form.elements;
+  saveArea({at: near ? here : undefined, miles: $('miles').value, state: state.value, city: city.value, temple: temple.value});
+  draw();
+}
 function open(yes) {
   form.classList.toggle('open', yes);
   $('toggle').setAttribute('aria-expanded', yes);
@@ -609,7 +656,13 @@ $('show-more').addEventListener('click', () => { limit += PAGE; draw(); });
 
 const stamp = iso => new Date(iso).toLocaleString('en-US', {timeZone: zone, dateStyle: 'medium', timeStyle: 'short'});
 $('footer').textContent = 'Updated ' + stamp(DATA.updated) + ' Pacific. Please check with the temple before you go.';
+restore();
 draw();
+// On the way back to this page, the browser may show the page as it was, or put old choices into the lists after drawing.
+addEventListener('pageshow', e => {
+  const a = savedArea();
+  if (e.persisted || a && ['state', 'city'].some(k => form.elements[k].value !== (a[k] || ''))) { restore(); draw(); }
+});
 </script>
 </body>
 </html>
